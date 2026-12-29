@@ -69,7 +69,7 @@ export class GoogleSyncWorker {
     try {
       // 1. Recupera reservas esquecidas (PROCESSING com claimedAt > 5 min atrás)
       const staleThreshold = new Date(Date.now() - 5 * 60 * 1000);
-      const recovered = await (this.prisma as any).googleSyncJob.updateMany({
+      const recovered = await this.prisma.googleSyncJob.updateMany({
         where: {
           status: 'PROCESSING',
           claimedAt: { lt: staleThreshold },
@@ -88,7 +88,7 @@ export class GoogleSyncWorker {
 
       // 2. Busca até 50 jobs PENDING com nextRetryAt nulo ou vencido, mais antigos primeiro
       const now = new Date();
-      const pendingJobs = await (this.prisma as any).googleSyncJob.findMany({
+      const pendingJobs = await this.prisma.googleSyncJob.findMany({
         where: {
           status: 'PENDING',
           OR: [{ nextRetryAt: null }, { nextRetryAt: { lte: now } }],
@@ -99,7 +99,7 @@ export class GoogleSyncWorker {
 
       for (const job of pendingJobs) {
         // Reserva cada um com updateMany condicional
-        const claim = await (this.prisma as any).googleSyncJob.updateMany({
+        const claim = await this.prisma.googleSyncJob.updateMany({
           where: {
             id: job.id,
             status: 'PENDING',
@@ -150,7 +150,7 @@ export class GoogleSyncWorker {
     });
 
     if (!appt) {
-      await (this.prisma as any).googleSyncJob.update({
+      await this.prisma.googleSyncJob.update({
         where: { id: job.id },
         data: { status: 'DONE', claimedAt: null, claimedBy: null },
       });
@@ -159,7 +159,7 @@ export class GoogleSyncWorker {
 
     // agenda sem googleCalendarId → DONE (nada a fazer)
     if (!appt.calendar?.googleCalendarId) {
-      await (this.prisma as any).googleSyncJob.update({
+      await this.prisma.googleSyncJob.update({
         where: { id: job.id },
         data: { status: 'DONE', claimedAt: null, claimedBy: null },
       });
@@ -226,7 +226,7 @@ export class GoogleSyncWorker {
         eventResultEtag = insertResult?.etag ?? null;
       }
 
-      await (this.prisma as any).appointment.update({
+      await this.prisma.appointment.update({
         where: { id: appt.id },
         data: {
           googleEventId: eventResultId,
@@ -258,7 +258,7 @@ export class GoogleSyncWorker {
         }
       }
 
-      await (this.prisma as any).appointment.update({
+      await this.prisma.appointment.update({
         where: { id: appt.id },
         data: {
           googleSyncedAt: new Date(),
@@ -268,7 +268,7 @@ export class GoogleSyncWorker {
     }
 
     // Sucesso → job DONE, reserva limpa; métrica incrementGoogleSync('envio', 'ok')
-    await (this.prisma as any).googleSyncJob.update({
+    await this.prisma.googleSyncJob.update({
       where: { id: job.id },
       data: {
         status: 'DONE',
@@ -319,7 +319,7 @@ export class GoogleSyncWorker {
       nextRetryAt = new Date(Date.now() + delayMinutes * 60 * 1000);
     }
 
-    await (this.prisma as any).googleSyncJob.update({
+    await this.prisma.googleSyncJob.update({
       where: { id: job.id },
       data: {
         status: finalStatus,
@@ -332,7 +332,7 @@ export class GoogleSyncWorker {
     });
 
     try {
-      await (this.prisma as any).appointment.update({
+      await this.prisma.appointment.update({
         where: { id: job.appointmentId },
         data: {
           googleSyncError: errorMessage,

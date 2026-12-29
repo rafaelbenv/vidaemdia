@@ -2,14 +2,12 @@ import { BadRequestException, ForbiddenException, NotFoundException } from '@nes
 import { CalendarsService } from './calendars.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CalendarAccessService } from './calendar-access.service';
 import { GrantPermissionDto } from './dto/calendar.dto';
 
 describe('CalendarsService', () => {
   let service: CalendarsService;
   let mockPrisma: any;
   let mockAuditService: any;
-  let mockCalendarAccess: any;
 
   const baseCalendar = {
     id: 'cal-1',
@@ -40,14 +38,9 @@ describe('CalendarsService', () => {
       log: jest.fn().mockResolvedValue({ id: 'audit-1' }),
     };
 
-    mockCalendarAccess = {
-      verifyAccessOrThrow: jest.fn(),
-    };
-
     service = new CalendarsService(
       mockPrisma as unknown as PrismaService,
       mockAuditService as unknown as AuditService,
-      mockCalendarAccess as unknown as CalendarAccessService,
     );
   });
 

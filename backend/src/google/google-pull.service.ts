@@ -160,7 +160,7 @@ export class GooglePullService {
         message = err?.message || 'Erro ao obter token do Google.';
       }
 
-      await (this.prisma as any).calendar.update({
+      await this.prisma.calendar.update({
         where: { id: calendar.id },
         data: { googleSyncError: message },
       });
@@ -173,10 +173,7 @@ export class GooglePullService {
     let cancelled = 0;
     let ignored = 0;
 
-    let syncToken = (calendar as any).googleSyncToken as
-      | string
-      | null
-      | undefined;
+    let syncToken = calendar.googleSyncToken;
     let hasRetriedAfter410 = false;
     let nextSyncToken: string | undefined = undefined;
 
@@ -222,7 +219,7 @@ export class GooglePullService {
         } catch (err: any) {
           if (err?.status === 410 && !hasRetriedAfter410) {
             hasRetriedAfter410 = true;
-            await (this.prisma as any).calendar.update({
+            await this.prisma.calendar.update({
               where: { id: calendar.id },
               data: { googleSyncToken: null },
             });
@@ -260,7 +257,7 @@ export class GooglePullService {
         await this.conflictService.recalculateCalendar(calendar.id);
       }
 
-      await (this.prisma as any).calendar.update({
+      await this.prisma.calendar.update({
         where: { id: calendar.id },
         data: {
           googleSyncToken: nextSyncToken ?? null,
@@ -273,7 +270,7 @@ export class GooglePullService {
       return { created, updated, cancelled, ignored };
     } catch (err: any) {
       const message = err?.message || String(err);
-      await (this.prisma as any).calendar.update({
+      await this.prisma.calendar.update({
         where: { id: calendar.id },
         data: {
           googleSyncError: `Não foi possível receber do Google: ${message}`,
@@ -293,21 +290,21 @@ export class GooglePullService {
     // { id: vidaemdiaId, calendarId }. Chamar o achado de appt.
     let appt: any = null;
     if (ev.id) {
-      appt = await (this.prisma as any).appointment.findFirst({
+      appt = await this.prisma.appointment.findFirst({
         where: { calendarId: calendar.id, googleEventId: ev.id },
       });
     }
 
     const vidaemdiaId = ev.extendedProperties?.private?.vidaemdiaId;
     if (!appt && vidaemdiaId) {
-      appt = await (this.prisma as any).appointment.findFirst({
+      appt = await this.prisma.appointment.findFirst({
         where: { id: vidaemdiaId, calendarId: calendar.id },
       });
     }
 
     // Achado pelo vidaemdiaId sem googleEventId grava googleEventId/googleEtag antes de decidir
     if (appt && !appt.googleEventId && vidaemdiaId) {
-      await (this.prisma as any).appointment.update({
+      await this.prisma.appointment.update({
         where: { id: appt.id },
         data: {
           googleEventId: ev.id,
@@ -325,7 +322,7 @@ export class GooglePullService {
     //   marcar o job como DONE com lastError: 'Substituído por alteração mais recente no Google Agenda', claimedAt/claimedBy: null, e seguir aplicando
     //   Local mais novo ou igual → ignorar
     if (appt) {
-      const activeJob = await (this.prisma as any).googleSyncJob.findFirst({
+      const activeJob = await this.prisma.googleSyncJob.findFirst({
         where: {
           appointmentId: appt.id,
           status: { in: ['PENDING', 'PROCESSING'] },
@@ -352,7 +349,7 @@ export class GooglePullService {
             : new Date(0);
 
           if (googleUpdated.getTime() > localUpdatedAt.getTime()) {
-            await (this.prisma as any).googleSyncJob.update({
+            await this.prisma.googleSyncJob.update({
               where: { id: activeJob.id },
               data: {
                 status: 'DONE',
@@ -376,12 +373,12 @@ export class GooglePullService {
         (a: any) => a?.self && a?.responseStatus === 'declined',
       );
 
-    if (isDeclined) {
+    if (isDeclined || ev.status === 'cancelled') {
       if (!appt || appt.status === AppointmentStatus.CANCELLED) {
         return 'ignored';
       }
 
-      await (this.prisma as any).appointment.update({
+      await this.prisma.appointment.update({
         where: { id: appt.id },
         data: {
           status: AppointmentStatus.CANCELLED,
@@ -391,7 +388,7 @@ export class GooglePullService {
         },
       });
 
-      await (this.prisma as any).reminder.deleteMany({
+      await this.prisma.reminder.deleteMany({
         where: {
           appointmentId: appt.id,
           status: ReminderStatus.PENDING,
@@ -408,52 +405,9 @@ export class GooglePullService {
         entityType: 'APPOINTMENT',
         entityId: appt.id,
         action: 'CANCEL',
-        details: `${titleLabel} cancelado: convite recusado no Google Agenda`,
-        metadata: { source: 'GOOGLE', googleEventId: ev.id },
-      });
-
-      return 'cancelled';
-    }
-
-    // 4. ev.status === 'cancelled':
-    // - sem appt ou appt.status === CANCELLED → ignorar;
-    // - senão: appt.status = CANCELLED, googleEtag = ev.etag ?? appt.googleEtag, googleSyncedAt = agora; apagar os lembretes PENDING dele;
-    //   auditoria { actorUserId: undefined, targetCalendarId, entityType: 'APPOINTMENT', entityId: appt.id, action: 'CANCEL',
-    //   details: 'Compromisso "<título>" cancelado via Google Agenda', metadata: { source: 'GOOGLE', googleEventId: ev.id } }. Conta cancelled.
-    // - Não enfileirar DELETE (o evento já sumiu do Google).
-    if (ev.status === 'cancelled') {
-      if (!appt || appt.status === AppointmentStatus.CANCELLED) {
-        return 'ignored';
-      }
-
-      await (this.prisma as any).appointment.update({
-        where: { id: appt.id },
-        data: {
-          status: AppointmentStatus.CANCELLED,
-          googleEventId: ev.id,
-          googleEtag: ev.etag ?? appt.googleEtag ?? null,
-          googleSyncedAt: new Date(),
-        },
-      });
-
-      await (this.prisma as any).reminder.deleteMany({
-        where: {
-          appointmentId: appt.id,
-          status: ReminderStatus.PENDING,
-        },
-      });
-
-      const titleLabel = appt.isPrivate
-        ? 'Compromisso privado'
-        : `Compromisso "${appt.title}"`;
-
-      await this.auditService.log({
-        actorUserId: undefined,
-        targetCalendarId: calendar.id,
-        entityType: 'APPOINTMENT',
-        entityId: appt.id,
-        action: 'CANCEL',
-        details: `${titleLabel} cancelado via Google Agenda`,
+        details: isDeclined
+          ? `${titleLabel} cancelado: convite recusado no Google Agenda`
+          : `${titleLabel} cancelado via Google Agenda`,
         metadata: { source: 'GOOGLE', googleEventId: ev.id },
       });
 
@@ -481,7 +435,7 @@ export class GooglePullService {
           ? AppointmentStatus.SCHEDULED
           : appt.status;
 
-      await (this.prisma as any).appointment.update({
+      await this.prisma.appointment.update({
         where: { id: appt.id },
         data: {
           title: mapped.title,
@@ -505,7 +459,7 @@ export class GooglePullService {
             mapped.startTime.getTime() - reminderMinutes * 60 * 1000,
           );
 
-      const pendingReminder = await (this.prisma as any).reminder.findFirst({
+      const pendingReminder = await this.prisma.reminder.findFirst({
         where: {
           appointmentId: appt.id,
           status: ReminderStatus.PENDING,
@@ -513,7 +467,7 @@ export class GooglePullService {
       });
 
       if (pendingReminder) {
-        await (this.prisma as any).reminder.updateMany({
+        await this.prisma.reminder.updateMany({
           where: {
             appointmentId: appt.id,
             status: ReminderStatus.PENDING,
@@ -527,14 +481,14 @@ export class GooglePullService {
           ? mapped.endTime.getTime() > Date.now()
           : mapped.startTime.getTime() > Date.now()
       ) {
-        const sentReminder = await (this.prisma as any).reminder.findFirst({
+        const sentReminder = await this.prisma.reminder.findFirst({
           where: {
             appointmentId: appt.id,
             status: ReminderStatus.SENT,
           },
         });
         if (!sentReminder) {
-          await (this.prisma as any).reminder.create({
+          await this.prisma.reminder.create({
             data: {
               appointmentId: appt.id,
               remindAt: targetRemindAt,
@@ -576,7 +530,7 @@ export class GooglePullService {
     }
 
     try {
-      const createdAppt = await (this.prisma as any).appointment.create({
+      const createdAppt = await this.prisma.appointment.create({
         data: {
           calendarId: calendar.id,
           createdById: calendar.ownerId,
@@ -598,7 +552,7 @@ export class GooglePullService {
       if (mapped.allDay) {
         if (mapped.endTime.getTime() > Date.now()) {
           const remindAt = allDayRemindAt(mapped.startTime);
-          await (this.prisma as any).reminder.create({
+          await this.prisma.reminder.create({
             data: {
               appointmentId: createdAppt.id,
               remindAt,
@@ -612,7 +566,7 @@ export class GooglePullService {
           mapped.startTime.getTime() - mapped.reminderMinutesBefore * 60 * 1000,
         );
         if (remindAt.getTime() > Date.now()) {
-          await (this.prisma as any).reminder.create({
+          await this.prisma.reminder.create({
             data: {
               appointmentId: createdAppt.id,
               remindAt,

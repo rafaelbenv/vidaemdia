@@ -290,8 +290,6 @@ export interface UpdateAppointmentBody {
 
 export interface BotMessageBody {
   text: string;
-  channel?: string;
-  senderIdentifier?: string;
 }
 
 export interface GoogleStatus {

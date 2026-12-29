@@ -18,15 +18,6 @@ export class SimulateBotMessageDto {
   @IsNotEmpty()
   text: string;
 
-  @ApiPropertyOptional({ enum: ['TELEGRAM'], default: 'TELEGRAM' })
-  @IsOptional()
-  @IsString()
-  channel?: string;
-
-  @ApiPropertyOptional({ description: 'Identificador do remetente (ignorado no simulador)' })
-  @IsOptional()
-  @IsString()
-  senderIdentifier?: string;
 }
 
 export class SimulateFailureDto {

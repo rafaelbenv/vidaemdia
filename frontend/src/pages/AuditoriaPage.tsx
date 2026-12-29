@@ -1,4 +1,3 @@
-import React from 'react';
 import { FileText } from 'lucide-react';
 import { AuditLogEntry } from '../types';
 import { TechTag } from '../components/TechTag';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Appointment } from '../../types';
 import { formatTime } from '../../lib/dates';

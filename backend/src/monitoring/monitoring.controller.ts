@@ -74,13 +74,13 @@ export class MonitoringController {
   @ApiOperation({ summary: 'Exporta métricas no formato Prometheus para coleta e visualização no Grafana' })
   async getPrometheusMetrics(): Promise<string> {
     const [queuePending, queueFailed, maxSync] = await Promise.all([
-      (this.prisma as any).googleSyncJob
+      this.prisma.googleSyncJob
         .count({ where: { status: 'PENDING' } })
         .catch(() => 0),
-      (this.prisma as any).googleSyncJob
+      this.prisma.googleSyncJob
         .count({ where: { status: 'FAILED' } })
         .catch(() => 0),
-      (this.prisma as any).calendar
+      this.prisma.calendar
         .aggregate({ _max: { googleLastSyncAt: true } })
         .catch(() => null),
     ]);

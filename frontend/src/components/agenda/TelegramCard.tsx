@@ -1,4 +1,3 @@
-import React from 'react';
 import { Loader2, Send } from 'lucide-react';
 
 export interface TelegramCardProps {

@@ -1,4 +1,3 @@
-import React from 'react';
 import { Activity, Database, ShieldAlert, FileText } from 'lucide-react';
 import { HealthData } from '../types';
 import { API_BASE_URL } from '../api';

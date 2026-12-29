@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, RefreshCw, X } from 'lucide-react';
 import { Calendar, GoogleCalendarOption, GoogleStatus } from '../types';
 import { getGoogleCalendars, linkCalendarToGoogle, unlinkCalendarFromGoogle } from '../api';
@@ -11,7 +11,6 @@ export interface GoogleLinkDialogProps {
   onClose: () => void;
   onChanged: (toastMessage?: string) => void | Promise<void>;
   onConnect: () => void | Promise<void>;
-  onToast?: (toast: { type: 'success' | 'error'; title: string; detail?: string }) => void;
 }
 
 export function GoogleLinkDialog({
@@ -21,7 +20,6 @@ export function GoogleLinkDialog({
   onClose,
   onChanged,
   onConnect,
-  onToast,
 }: GoogleLinkDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, true);
@@ -89,7 +87,6 @@ export function GoogleLinkDialog({
     try {
       await linkCalendarToGoogle(token, calendar.id, selectedGoogleCalId);
       const msg = 'Agenda ligada ao Google Agenda.';
-      onToast?.({ type: 'success', title: msg });
       await onChanged(msg);
       onClose();
     } catch (err: unknown) {
@@ -107,7 +104,6 @@ export function GoogleLinkDialog({
     try {
       await unlinkCalendarFromGoogle(token, calendar.id);
       const msg = 'Sincronização com o Google desligada.';
-      onToast?.({ type: 'success', title: msg });
       await onChanged(msg);
       onClose();
     } catch (err: unknown) {

@@ -8,6 +8,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { GoogleAccountService } from './google-account.service';
 import { GoogleCalendarClient } from './google-calendar.client';
+import { GoogleSyncQueueService } from './google-sync-queue.service';
 import { GoogleCalendarLinkService } from './google-calendar-link.service';
 
 describe('GoogleCalendarLinkService', () => {
@@ -16,6 +17,7 @@ describe('GoogleCalendarLinkService', () => {
   let mockAuditService: any;
   let mockGoogleAccountService: any;
   let mockCalendarClient: any;
+  let mockSyncQueue: any;
 
   const originalEnv = { ...process.env };
   const validHexKey =
@@ -53,11 +55,14 @@ describe('GoogleCalendarLinkService', () => {
       deleteEvent: jest.fn(),
     };
 
+    mockSyncQueue = { enqueueCalendar: jest.fn(), dropCalendar: jest.fn() };
+
     service = new GoogleCalendarLinkService(
       mockPrisma as unknown as PrismaService,
       mockAuditService as unknown as AuditService,
       mockGoogleAccountService as unknown as GoogleAccountService,
       mockCalendarClient as unknown as GoogleCalendarClient,
+      mockSyncQueue as unknown as GoogleSyncQueueService,
     );
   });
 
@@ -136,9 +141,6 @@ describe('GoogleCalendarLinkService', () => {
       };
       mockPrisma.calendar.update.mockResolvedValue(updatedCalendar);
 
-      const onLinkedMock = jest.fn();
-      service.onLinked = onLinkedMock;
-
       const result = await service.link('user-1', 'cal-vida-1', 'g-cal-1');
 
       expect(result).toEqual(updatedCalendar);
@@ -166,7 +168,7 @@ describe('GoogleCalendarLinkService', () => {
         },
       });
 
-      expect(onLinkedMock).toHaveBeenCalledWith('cal-vida-1');
+      expect(mockSyncQueue.enqueueCalendar).toHaveBeenCalledWith('cal-vida-1');
     });
 
     it('quem não é dono recebe 403 (ForbiddenException)', async () => {
@@ -250,9 +252,6 @@ describe('GoogleCalendarLinkService', () => {
       };
       mockPrisma.calendar.update.mockResolvedValue(unlinkedCalendar);
 
-      const onUnlinkedMock = jest.fn();
-      service.onUnlinked = onUnlinkedMock;
-
       const result = await service.unlink('user-1', 'cal-vida-1');
 
       expect(result).toEqual(unlinkedCalendar);
@@ -276,7 +275,7 @@ describe('GoogleCalendarLinkService', () => {
         details: 'Agenda desligada do Google Agenda',
       });
 
-      expect(onUnlinkedMock).toHaveBeenCalledWith('cal-vida-1');
+      expect(mockSyncQueue.dropCalendar).toHaveBeenCalledWith('cal-vida-1');
     });
 
     it('quem não é dono recebe 403 (ForbiddenException)', async () => {
