@@ -8,6 +8,18 @@ export interface GoogleSyncStats {
 
 @Injectable()
 export class MetricsService {
+  private workerStartedAt: number | null = null;
+  private workerResult: 'STARTING' | 'UP' | 'DOWN' = 'STARTING';
+
+  startNotificationCycle() { this.workerStartedAt = Date.now(); }
+  finishNotificationCycle(success: boolean) {
+    this.workerStartedAt = null;
+    this.workerResult = success ? 'UP' : 'DOWN';
+  }
+  getNotificationWorkerStatus() {
+    return this.workerStartedAt !== null && Date.now() - this.workerStartedAt > 10 * 60 * 1000
+      ? 'DOWN' : this.workerResult;
+  }
   private readonly counters = {
     appointmentsCreatedWeb: 0,
     appointmentsCreatedTelegram: 0,

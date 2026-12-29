@@ -7,6 +7,7 @@ import {
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
+import { isTelegramEnabled } from './telegram.service';
 
 export type ConsumeResult =
   | { ok: true; userName: string; reason?: string }
@@ -26,6 +27,9 @@ export class TelegramLinkService {
    */
   async createLink(userId: string): Promise<{ url: string; expiresAt: Date }> {
     const rawBotUsername = process.env.TELEGRAM_BOT_USERNAME?.trim();
+    if (!isTelegramEnabled()) {
+      throw new ServiceUnavailableException('Vínculo com o Telegram indisponível: integração desativada.');
+    }
     if (!rawBotUsername) {
       throw new ServiceUnavailableException(
         'Vínculo com o Telegram indisponível: nome de usuário do bot (TELEGRAM_BOT_USERNAME) não configurado.',

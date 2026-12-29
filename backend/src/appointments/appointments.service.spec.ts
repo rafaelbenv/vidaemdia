@@ -132,6 +132,13 @@ describe('AppointmentsService', () => {
   );
 
   describe('findAllForCalendar', () => {
+    it('não expõe identificadores internos do Google na listagem', async () => {
+      mockPrisma.appointment.findMany.mockResolvedValue([{ ...baseAppointment, googleEventId: 'id', googleEtag: 'etag', googleSyncError: 'erro', calendar: { ownerId: 'owner-1', owner: null } }]);
+      const [result] = await service.findAllForCalendar('owner-1', 'USER', 'cal-1');
+      expect(result).not.toHaveProperty('googleEventId');
+      expect(result).not.toHaveProperty('googleEtag');
+      expect(result.googleSyncError).toBe('erro');
+    });
     it('mascara title e description de compromissos isPrivate para quem não é o dono (inclusive ADMIN)', async () => {
       const privateAppt = {
         id: 'app-priv',
@@ -171,6 +178,14 @@ describe('AppointmentsService', () => {
       expect(resultOwner[0].title).toBe('Exame Sigiloso');
       expect(resultOwner[0].description).toBe('Informações médicas sigilosas');
     });
+  });
+
+  it('continua enfileirando envio ao Google ao criar compromisso', async () => {
+    const queue = { enqueue: jest.fn().mockResolvedValue(undefined) };
+    mockCalendarAccess.verifyAccessOrThrow.mockResolvedValue({ calendar: { ...baseCalendar, googleCalendarId: 'google' }, isDelegated: false });
+    service = new AppointmentsService(mockPrisma, mockAuditService, mockCalendarAccess, mockMetricsService, mockConflictService, queue as any);
+    await service.create('user-1', 'USER', { calendarId: 'cal-1', title: 'Teste', startTime: '2026-11-20T10:00:00Z' });
+    expect(queue.enqueue).toHaveBeenCalledWith('app-new', 'UPSERT');
   });
 
   describe('create', () => {

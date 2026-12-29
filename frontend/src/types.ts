@@ -98,9 +98,7 @@ export interface Appointment {
     owner?: { id: string; name: string; telegramLinked: boolean } | null;
   };
   reminders: Reminder[];
-  googleEventId?: string | null;
   googleSyncError?: string | null;
-  googleSyncedAt?: string | null;
 }
 
 export interface ProfessionalDirectoryEntry {

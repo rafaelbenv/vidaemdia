@@ -419,3 +419,7 @@ No dashboard Grafana (**VidaEmDia — Visão geral**), a linha **Google Agenda**
 | Lembrete não chegou | Conferir se a conta tem o Telegram vinculado e usar "executar o worker agora". |
 | Alerta `BackendReiniciado` no Grafana logo após subir | Esperado nos primeiros 2 minutos. |
 | Porta 8080 ocupada | Fechar o outro programa ou mudar a porta no `docker-compose.yml`. |
+
+### Telegram desativado
+
+Defina `TELEGRAM_ENABLED=false` para desligar o bot. Nesse modo, os lembretes terminam como FAILED após as tentativas, o alerta LembretesFalhando pode disparar e não há recuperação de senha pelo Telegram.

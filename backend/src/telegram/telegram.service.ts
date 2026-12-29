@@ -21,6 +21,10 @@ export function escapeHtml(s: string | null | undefined): string {
     .replace(/>/g, '&gt;');
 }
 
+export function isTelegramEnabled(): boolean {
+  return process.env.TELEGRAM_ENABLED?.trim().toLowerCase() !== 'false';
+}
+
 export function maskTelegramToken(text: string): string {
   if (!text) return '';
   const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
@@ -104,6 +108,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   getMode(): TelegramMode {
+    if (!isTelegramEnabled()) return 'mock';
     const envMode = process.env.TELEGRAM_MODE?.trim().toLowerCase();
     if (envMode === 'polling' || envMode === 'webhook' || envMode === 'mock') {
       return envMode;
@@ -143,6 +148,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
   }
 
   async dispatchUpdate(update: TelegramUpdate): Promise<void> {
+    if (!isTelegramEnabled()) return;
     this.metricsService?.incrementTelegramUpdateReceived();
     for (const handler of this.updateHandlers) {
       try {
@@ -159,6 +165,7 @@ export class TelegramService implements OnModuleInit, OnModuleDestroy {
     chatId: string | number,
     text: string,
   ): Promise<TelegramApiResponse> {
+    if (!isTelegramEnabled()) throw new Error('Telegram desligado (TELEGRAM_ENABLED=false)');
     const mode = this.getMode();
 
     if (mode === 'mock') {

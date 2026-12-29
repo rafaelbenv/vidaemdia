@@ -97,7 +97,8 @@ describe('BotWebhookController', () => {
         },
         include: {
           appointment: {
-            include: {
+            select: {
+              id: true, title: true, description: true, isPrivate: true, startTime: true,
               calendar: { select: { id: true, name: true, type: true, ownerId: true } },
             },
           },
@@ -192,7 +193,8 @@ describe('BotWebhookController', () => {
       expect(mockPrisma.reminder.findMany).toHaveBeenCalledWith({
         include: {
           appointment: {
-            include: {
+            select: {
+              id: true, title: true, description: true, isPrivate: true, startTime: true,
               calendar: { select: { id: true, name: true, type: true, ownerId: true } },
             },
           },

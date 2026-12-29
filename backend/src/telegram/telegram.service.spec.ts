@@ -4,7 +4,31 @@ import {
   TelegramService,
   describeFetchError,
   isNetworkError,
+  isTelegramEnabled,
 } from './telegram.service';
+
+describe('TELEGRAM_ENABLED', () => {
+  const original = process.env.TELEGRAM_ENABLED;
+  afterEach(() => { if (original === undefined) delete process.env.TELEGRAM_ENABLED; else process.env.TELEGRAM_ENABLED = original; });
+  it.each([[undefined, true], ['', true], ['true', true], ['false', false], [' FALSE ', false]])('%s => %s', (value, expected) => {
+    if (value === undefined) delete process.env.TELEGRAM_ENABLED; else process.env.TELEGRAM_ENABLED = value as string;
+    expect(isTelegramEnabled()).toBe(expected);
+  });
+  it('desligado não envia nem processa updates', async () => {
+    process.env.TELEGRAM_ENABLED = 'false';
+    const service = new TelegramService();
+    const handler = jest.fn();
+    const fetchSpy = jest.spyOn(global, 'fetch');
+    service.onUpdate(handler);
+    expect(service.getMode()).toBe('mock');
+    await service.onModuleInit();
+    await service.dispatchUpdate({ update_id: 1 });
+    await expect(service.sendMessage('1', 'texto')).rejects.toThrow('Telegram desligado (TELEGRAM_ENABLED=false)');
+    expect(handler).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
+    fetchSpy.mockRestore();
+  });
+});
 
 describe('TelegramService - Polling Resiliente', () => {
   let service: TelegramService;

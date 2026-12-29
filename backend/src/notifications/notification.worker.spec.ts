@@ -54,6 +54,8 @@ describe('NotificationWorker', () => {
     };
 
     mockMetricsService = {
+      startNotificationCycle: jest.fn(),
+      finishNotificationCycle: jest.fn(),
       incrementReminderSent: jest.fn(),
       incrementReminderFailed: jest.fn(),
     };
@@ -63,6 +65,18 @@ describe('NotificationWorker', () => {
       mockNotificationProvider as unknown as NotificationProvider,
       mockMetricsService as unknown as MetricsService,
     );
+  });
+
+  it('registra falha do ciclo e ignora chamada concorrente sem alterar métricas', async () => {
+    let rejectCycle: (error: Error) => void;
+    mockPrisma.reminder.updateMany.mockReturnValue(new Promise((_resolve, reject) => { rejectCycle = reject; }));
+    const running = worker.processPendingReminders();
+    await worker.processPendingReminders();
+    expect(mockMetricsService.startNotificationCycle).toHaveBeenCalledTimes(1);
+    expect(mockMetricsService.finishNotificationCycle).not.toHaveBeenCalled();
+    rejectCycle(new Error('db'));
+    await expect(running).rejects.toThrow('db');
+    expect(mockMetricsService.finishNotificationCycle).toHaveBeenCalledWith(false);
   });
 
   afterEach(() => {

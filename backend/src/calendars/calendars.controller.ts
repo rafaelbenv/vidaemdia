@@ -4,6 +4,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CalendarsService } from './calendars.service';
 import { CalendarAccessService } from './calendar-access.service';
 import { CreateCalendarDto, GrantPermissionDto } from './dto/calendar.dto';
+import { publicCalendar } from './public-calendar.select';
 
 @ApiTags('Agendas & Delegação RBAC (Secretária ↔ Profissional)')
 @ApiBearerAuth()
@@ -40,7 +41,7 @@ export class CalendarsController {
     return {
       authorized: true,
       isDelegated: access.isDelegated,
-      calendar: access.calendar,
+      calendar: publicCalendar(access.calendar),
     };
   }
 

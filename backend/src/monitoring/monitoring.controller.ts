@@ -16,6 +16,10 @@ export class MonitoringController {
   @Get('health')
   @ApiOperation({ summary: 'Healthcheck da aplicação e conectividade com o PostgreSQL' })
   async healthCheck() {
+    return this.calculateHealth();
+  }
+
+  private async calculateHealth() {
     let dbStatus = 'UP';
     try {
       await this.prisma.$queryRaw`SELECT 1`;
@@ -23,13 +27,14 @@ export class MonitoringController {
       dbStatus = 'DOWN';
     }
 
+    const workerStatus = this.metricsService.getNotificationWorkerStatus();
     return {
-      status: dbStatus === 'UP' ? 'OK' : 'DEGRADED',
+      status: dbStatus === 'UP' && workerStatus !== 'DOWN' ? 'OK' : 'DEGRADED',
       timestamp: new Date().toISOString(),
       services: {
         backend: 'UP',
         postgresql: dbStatus,
-        notificationWorker: 'UP',
+        notificationWorker: workerStatus,
       },
     };
   }
@@ -40,12 +45,7 @@ export class MonitoringController {
   @ApiBearerAuth()
   @ApiOperation({ summary: 'Healthcheck detalhado com estatísticas do banco e métricas de negócio' })
   async getHealthDetails() {
-    let dbStatus = 'UP';
-    try {
-      await this.prisma.$queryRaw`SELECT 1`;
-    } catch {
-      dbStatus = 'DOWN';
-    }
+    const health = await this.calculateHealth();
 
     const [usersCount, calendarsCount, appointmentsCount, pendingRemindersCount, auditLogsCount] =
       await Promise.all([
@@ -57,13 +57,7 @@ export class MonitoringController {
       ]);
 
     return {
-      status: dbStatus === 'UP' ? 'OK' : 'DEGRADED',
-      timestamp: new Date().toISOString(),
-      services: {
-        backend: 'UP',
-        postgresql: dbStatus,
-        notificationWorker: 'UP',
-      },
+      ...health,
       databaseStats: {
         usersCount,
         calendarsCount,
