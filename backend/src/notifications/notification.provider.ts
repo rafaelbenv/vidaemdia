@@ -95,22 +95,6 @@ export class NotificationProvider {
     appointmentId: string,
     reminderId: string,
   ): Promise<{ success: boolean; error?: string }> {
-    if (!chatId || !chatId.trim()) {
-      const errorMsg = 'Usuário sem Telegram vinculado';
-      this.recordLog({
-        channel: 'TELEGRAM',
-        recipient: 'desconhecido',
-        recipientName,
-        message,
-        appointmentId,
-        reminderId,
-        success: false,
-        providerMode: this.telegramService.getMode() === 'mock' ? 'MOCK' : 'LIVE_API',
-        error: errorMsg,
-      });
-      return { success: false, error: errorMsg };
-    }
-
     const isMock = this.telegramService.getMode() === 'mock';
 
     try {

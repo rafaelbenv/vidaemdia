@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Appointment } from '../../types';
 import { formatLongDate, isSameDay } from '../../lib/dates';
 import { reminderLine } from '../../lib/reminderText';

@@ -1,4 +1,3 @@
-import React from 'react';
 import { UserCheck, ShieldCheck, ShieldAlert } from 'lucide-react';
 import { ProfessionalDirectoryEntry, User } from '../types';
 import { TechTag } from '../components/TechTag';

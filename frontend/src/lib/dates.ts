@@ -109,13 +109,6 @@ export function formatDayMonth(iso: string | Date): string {
 }
 
 /**
- * Retorna o primeiro dia do mês de d, às 00:00 local.
- */
-export function startOfMonth(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), 1, 0, 0, 0, 0);
-}
-
-/**
  * Adiciona n meses a uma data, retornando o dia 1 do mês resultante às 00:00 local.
  */
 export function addMonths(d: Date, n: number): Date {

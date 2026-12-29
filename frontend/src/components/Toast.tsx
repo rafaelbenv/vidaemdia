@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
 
 export interface ToastData {

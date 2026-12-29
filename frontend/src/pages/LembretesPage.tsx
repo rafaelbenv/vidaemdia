@@ -1,4 +1,3 @@
-import React from 'react';
 import { AlertTriangle, Bell, RefreshCw, Send, Smartphone, XCircle } from 'lucide-react';
 import { DispatchedMessageLog, Reminder, WorkerStats } from '../types';
 import { TechTag } from '../components/TechTag';

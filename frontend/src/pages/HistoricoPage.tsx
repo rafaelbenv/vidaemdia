@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ShieldAlert } from 'lucide-react';
 import { errorStatus, getCalendarHistory } from '../api';
 import { AuditLogEntry, Calendar, User } from '../types';

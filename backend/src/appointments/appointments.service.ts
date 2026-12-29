@@ -50,6 +50,29 @@ export class AppointmentsService {
     });
   }
 
+  private async checkConflict(calendarId: string, startTime: Date, endTime: Date, userId: string, ownerId: string, appointmentId?: string) {
+    const conflict = await this.prisma.appointment.findFirst({
+      where: {
+        calendarId,
+        ...(appointmentId !== undefined ? { id: { not: appointmentId } } : {}),
+        status: AppointmentStatus.SCHEDULED,
+        allDay: false,
+        AND: [
+          { startTime: { lt: endTime } },
+          { endTime: { gt: startTime } },
+        ],
+      },
+    });
+
+    if (conflict) {
+      throw new BadRequestException(
+        conflict.isPrivate && userId !== ownerId
+          ? 'Conflito de horário: Já existe um compromisso agendado neste período na agenda profissional.'
+          : `Conflito de horário: Já existe o compromisso "${conflict.title}" agendado neste período na agenda profissional.`,
+      );
+    }
+  }
+
   private computeRemindAt(startTime: Date, minutesBefore: number): Date {
     return new Date(startTime.getTime() - minutesBefore * 60 * 1000);
   }
@@ -107,25 +130,7 @@ export class AppointmentsService {
 
     // Validação de Conflito de Horários (Double-Booking) em agendas profissionais
     if (!allDay && calendar.type === CalendarType.PROFESSIONAL) {
-      const conflict = await this.prisma.appointment.findFirst({
-        where: {
-          calendarId: dto.calendarId,
-          status: AppointmentStatus.SCHEDULED,
-          allDay: false,
-          AND: [
-            { startTime: { lt: endTime } },
-            { endTime: { gt: startTime } },
-          ],
-        },
-      });
-
-      if (conflict) {
-        throw new BadRequestException(
-          conflict.isPrivate && userId !== calendar.ownerId
-            ? 'Conflito de horário: Já existe um compromisso agendado neste período na agenda profissional.'
-            : `Conflito de horário: Já existe o compromisso "${conflict.title}" agendado neste período na agenda profissional.`,
-        );
-      }
+      await this.checkConflict(dto.calendarId, startTime, endTime, userId, calendar.ownerId);
     }
 
     const reminderMinutesBefore = dto.reminderMinutesBefore ?? 30;
@@ -282,26 +287,7 @@ export class AppointmentsService {
       endTime.getTime() !== existing.endTime.getTime();
 
     if (!allDay && operation === 'UPDATE' && calendar.type === CalendarType.PROFESSIONAL && timeChanged) {
-      const conflict = await this.prisma.appointment.findFirst({
-        where: {
-          calendarId: existing.calendarId,
-          id: { not: appointmentId },
-          status: AppointmentStatus.SCHEDULED,
-          allDay: false,
-          AND: [
-            { startTime: { lt: endTime } },
-            { endTime: { gt: startTime } },
-          ],
-        },
-      });
-
-      if (conflict) {
-        throw new BadRequestException(
-          conflict.isPrivate && userId !== calendar.ownerId
-            ? 'Conflito de horário: Já existe um compromisso agendado neste período na agenda profissional.'
-            : `Conflito de horário: Já existe o compromisso "${conflict.title}" agendado neste período na agenda profissional.`,
-        );
-      }
+      await this.checkConflict(existing.calendarId, startTime, endTime, userId, calendar.ownerId, appointmentId);
     }
 
     const reminderMinutesBefore = dto.reminderMinutesBefore ?? existing.reminderMinutesBefore;

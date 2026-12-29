@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2 } from 'lucide-react';
 import { GoogleStatus, User } from '../types';
+import { passwordRuleError } from './CriarContaPage';
 import { changePassword, deleteAccount, errorMessage, updateDailySummary, updateProfile } from '../api';
 
 export interface MinhaContaPageProps {
@@ -101,10 +102,9 @@ export function MinhaContaPage({
       return;
     }
 
-    const hasLetter = /[a-zA-Z]/.test(newPassword);
-    const hasNumber = /\d/.test(newPassword);
-    if (newPassword.length < 8 || newPassword.length > 72 || !hasLetter || !hasNumber) {
-      setPasswordError('A senha precisa ter de 8 a 72 caracteres, com pelo menos uma letra e um número.');
+    const pwdErr = passwordRuleError(newPassword);
+    if (pwdErr) {
+      setPasswordError(pwdErr);
       return;
     }
 

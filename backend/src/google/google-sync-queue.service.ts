@@ -59,7 +59,7 @@ export class GoogleSyncQueueService {
   }
 
   async dropCalendar(calendarId: string) {
-    await (this.prisma as any).googleSyncJob.deleteMany({
+    await this.prisma.googleSyncJob.deleteMany({
       where: {
         status: 'PENDING',
         appointment: {
@@ -68,7 +68,7 @@ export class GoogleSyncQueueService {
       },
     });
 
-    await (this.prisma as any).appointment.updateMany({
+    await this.prisma.appointment.updateMany({
       where: { calendarId },
       data: {
         googleEventId: null,

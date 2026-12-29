@@ -1,7 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { CalendarAccessService } from './calendar-access.service';
 import { CreateCalendarDto, GrantPermissionDto } from './dto/calendar.dto';
 import { publicCalendarSelect } from './public-calendar.select';
 
@@ -10,7 +9,6 @@ export class CalendarsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
-    private readonly calendarAccess: CalendarAccessService,
   ) {}
 
   async findAllAccessible(userId: string) {

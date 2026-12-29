@@ -69,12 +69,6 @@ export class GoogleController {
     description: 'Integração com o Google Agenda não configurada',
   })
   async connect(@Req() req: any) {
-    const cfg = googleConfig();
-    if (!cfg.configured) {
-      throw new ServiceUnavailableException(
-        'Integração com o Google Agenda não configurada',
-      );
-    }
     const userId = req.user?.id || req.user?.sub;
     return this.googleAccountService.startConnect(userId);
   }
@@ -129,12 +123,6 @@ export class GoogleController {
     description: 'Integração com o Google Agenda não configurada',
   })
   async disconnect(@Req() req: any) {
-    const cfg = googleConfig();
-    if (!cfg.configured) {
-      throw new ServiceUnavailableException(
-        'Integração com o Google Agenda não configurada',
-      );
-    }
     const userId = req.user?.id || req.user?.sub;
     await this.googleAccountService.disconnect(userId);
     return { disconnected: true };
@@ -152,12 +140,6 @@ export class GoogleController {
     description: 'Integração com o Google Agenda não configurada',
   })
   async listCalendars(@Req() req: any) {
-    const cfg = googleConfig();
-    if (!cfg.configured) {
-      throw new ServiceUnavailableException(
-        'Integração com o Google Agenda não configurada',
-      );
-    }
     const userId = req.user?.id || req.user?.sub;
     return this.googleCalendarLinkService.listCalendars(userId);
   }
@@ -187,12 +169,6 @@ export class GoogleAgendaLinkController {
     @Body() dto: LinkGoogleCalendarDto,
     @Req() req: any,
   ) {
-    const cfg = googleConfig();
-    if (!cfg.configured) {
-      throw new ServiceUnavailableException(
-        'Integração com o Google Agenda não configurada',
-      );
-    }
     const userId = req.user?.id || req.user?.sub;
     return this.linkService.link(userId, calendarId, dto.googleCalendarId);
   }
@@ -210,12 +186,6 @@ export class GoogleAgendaLinkController {
     @Param('id') calendarId: string,
     @Req() req: any,
   ) {
-    const cfg = googleConfig();
-    if (!cfg.configured) {
-      throw new ServiceUnavailableException(
-        'Integração com o Google Agenda não configurada',
-      );
-    }
     const userId = req.user?.id || req.user?.sub;
     return this.linkService.unlink(userId, calendarId);
   }

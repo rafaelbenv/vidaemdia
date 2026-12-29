@@ -27,7 +27,7 @@ export class PasswordResetService {
   ) {}
 
   private get passwordResetCode() {
-    return (this.prisma as any).passwordResetCode;
+    return this.prisma.passwordResetCode;
   }
 
   async requestCode(

@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   Injectable,
   Logger,
   OnModuleInit,
@@ -226,12 +225,7 @@ export class BotService implements OnModuleInit {
           `🔔 <b>Lembrete:</b> Ativado via ${escapeHtml(channel)} (30 minutos antes)`
         );
       } catch (err: any) {
-        if (
-          err instanceof ConflictException ||
-          err?.status === 409 ||
-          (err instanceof BadRequestException && /conflito/i.test(err.message)) ||
-          (err?.message && /conflito/i.test(err.message))
-        ) {
+        if (err?.message && /conflito/i.test(err.message)) {
           return '⚠️ <b>Conflito de horário</b>: Já existe um compromisso agendado para este período.';
         }
         if (err instanceof BadRequestException) {
@@ -333,8 +327,6 @@ export class BotService implements OnModuleInit {
       targetDate = testDate;
     } else if (/(^|\s)hoje(?=\s|$|[.,!?])/i.test(input)) {
       targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0);
-    } else if (/(^|\s)amanh[aã](?=\s|$|[.,!?])/i.test(input)) {
-      targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, hours, minutes, 0);
     } else {
       targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, hours, minutes, 0);
     }

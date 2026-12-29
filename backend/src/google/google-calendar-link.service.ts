@@ -18,9 +18,6 @@ import { GoogleSyncQueueService } from './google-sync-queue.service';
 
 @Injectable()
 export class GoogleCalendarLinkService {
-  onLinked?: (calendarId: string) => Promise<void> | void;
-  onUnlinked?: (calendarId: string) => Promise<void> | void;
-
   constructor(
     private readonly prisma: PrismaService,
     private readonly auditService: AuditService,
@@ -162,17 +159,11 @@ export class GoogleCalendarLinkService {
     if (this.syncQueue) {
       await this.syncQueue.enqueueCalendar(calendarId);
     }
-    if (typeof this.onLinked === 'function') {
-      await this.onLinked(calendarId);
-    }
   }
 
   protected async afterUnlink(calendarId: string): Promise<void> {
     if (this.syncQueue) {
       await this.syncQueue.dropCalendar(calendarId);
-    }
-    if (typeof this.onUnlinked === 'function') {
-      await this.onUnlinked(calendarId);
     }
   }
 }
