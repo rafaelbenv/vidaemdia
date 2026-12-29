@@ -9,6 +9,7 @@ Estado atual:
 - Etapa atual: PR aberto para `main`, aguardando CI e merge.
 - Arquivos relevantes: `backend/src/appointments/`, `backend/src/notifications/bot-webhook.controller.ts`, `frontend/src/types.ts`, `frontend/src/pages/AgendaPage.tsx`
 - Decisões: cancelar grava só o status; compromisso privado aparece como "Ocupado" para quem não é o dono, inclusive ADMIN; a listagem devolve `telegramLinked` no lugar do ID do chat.
+- CI: varredura da imagem do backend reprovou por vulnerabilidade no npm da imagem base; o Dockerfile passou a atualizar o npm.
 - Testes executados: testes, lint, typecheck e build do backend e do frontend.
 - Pendências: merge; publicar backend e front juntos.
 - Bloqueios: nenhum.
