@@ -39,6 +39,7 @@ describe('AppointmentsService', () => {
   };
 
   beforeEach(() => {
+    jest.useFakeTimers().setSystemTime(new Date('2026-01-01T00:00:00Z'));
     mockPrisma = {
       appointment: {
         findMany: jest.fn(),
@@ -83,6 +84,52 @@ describe('AppointmentsService', () => {
       mockConflictService as unknown as ConflictService,
     );
   });
+
+  afterEach(() => jest.useRealTimers());
+
+  it.each([['USER', 'delegate'], ['ADMIN', 'admin'], ['USER', 'owner-1']])(
+    'protege retorno e identificador Telegram na listagem para %s %s', async (role, viewer) => {
+      mockPrisma.appointment.findMany.mockResolvedValue([{
+        ...baseAppointment, isPrivate: true,
+        calendar: { ownerId: 'owner-1', owner: { id: 'owner-1', name: 'Dono', telegramChatId: '123' } },
+      }]);
+      const [result] = await service.findAllForCalendar(viewer, role, 'cal-1');
+      expect(result.title).toBe(viewer === 'owner-1' ? baseAppointment.title : 'Ocupado');
+      expect(result.description).toBe(viewer === 'owner-1' ? baseAppointment.description : null);
+      expect(result.calendar.owner).toEqual({ id: 'owner-1', name: 'Dono', telegramLinked: true });
+    },
+  );
+
+  it('mascara quando a agenda ou o dono está ausente', async () => {
+    mockPrisma.appointment.findMany.mockResolvedValue([{ ...baseAppointment, isPrivate: true, calendar: null }]);
+    const [result] = await service.findAllForCalendar('user-1', 'USER', 'cal-1');
+    expect(result.title).toBe('Ocupado');
+    expect(result.description).toBeNull();
+  });
+
+  it.each([['USER', 'delegate'], ['ADMIN', 'admin'], ['USER', 'owner-1']])(
+    'protege retorno de atualização e cancelamento para %s %s', async (role, viewer) => {
+      const appointment = { ...baseAppointment, isPrivate: true };
+      mockPrisma.appointment.findUnique.mockResolvedValue(appointment);
+      for (const dto of [{ title: 'Alterado' }, { status: AppointmentStatus.CANCELLED, title: 'Alterado', startTime: '2026-12-01T10:00:00Z', endTime: '2026-01-01T10:00:00Z' }]) {
+        const result = await service.update(viewer, role, 'app-1', dto);
+        expect(result.title).toBe(viewer === 'owner-1' ? appointment.title : 'Ocupado');
+        expect(result.description).toBe(viewer === 'owner-1' ? appointment.description : null);
+      }
+      expect(mockPrisma.appointment.update).toHaveBeenLastCalledWith({ where: { id: 'app-1' }, data: { status: AppointmentStatus.CANCELLED } });
+      expect(mockCalendarAccess.verifyAccessOrThrow.mock.lastCall?.[3]).toBe('CANCEL');
+    },
+  );
+
+  it.each([['USER', 'delegate'], ['ADMIN', 'admin'], ['USER', 'owner-1']])(
+    'protege conflitos privados na criação e atualização para %s %s', async (role, viewer) => {
+      mockCalendarAccess.verifyAccessOrThrow.mockResolvedValue({ calendar: { ...baseCalendar, type: CalendarType.PROFESSIONAL }, isDelegated: true });
+      mockPrisma.appointment.findFirst.mockResolvedValue({ title: 'Segredo', isPrivate: true });
+      const expected = viewer === 'owner-1' ? 'Segredo' : 'Já existe um compromisso';
+      await expect(service.create(viewer, role, { calendarId: 'cal-1', title: 'Novo', startTime: '2026-11-20T10:00:00Z' })).rejects.toThrow(expected);
+      await expect(service.update(viewer, role, 'app-1', { startTime: '2026-11-20T12:00:00Z' })).rejects.toThrow(expected);
+    },
+  );
 
   describe('findAllForCalendar', () => {
     it('mascara title e description de compromissos isPrivate para quem não é o dono (inclusive ADMIN)', async () => {

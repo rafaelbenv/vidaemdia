@@ -168,7 +168,7 @@ export function AgendaPage({
     ? Boolean(telegramLinked)
     : appointments.length === 0
     ? true
-    : Boolean(appointments[0]?.calendar?.owner?.telegramChatId);
+    : Boolean(appointments[0]?.calendar?.owner?.telegramLinked);
 
   // Contagens só de ativos por toDateKey(startTime)
   const counts = useMemo(() => {

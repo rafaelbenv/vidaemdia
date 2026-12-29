@@ -80,7 +80,7 @@ describe('BotWebhookController', () => {
       mockProvider.getDispatchedMessages.mockReturnValue(dispatched);
 
       // Apenas apt-1 está em agenda acessível pelo usuário
-      mockPrisma.appointment.findMany.mockResolvedValue([{ id: 'apt-1' }]);
+      mockPrisma.appointment.findMany.mockResolvedValue([{ id: 'apt-1', calendar: { ownerId: userId } }]);
 
       const result = await controller.getStatus(req);
 
@@ -98,7 +98,7 @@ describe('BotWebhookController', () => {
         include: {
           appointment: {
             include: {
-              calendar: { select: { id: true, name: true, type: true } },
+              calendar: { select: { id: true, name: true, type: true, ownerId: true } },
             },
           },
         },
@@ -162,7 +162,7 @@ describe('BotWebhookController', () => {
       ]);
     });
 
-    it('com ADMIN: findMany sem where de agenda; todas as mensagens despachadas retornadas', async () => {
+    it('com ADMIN: filtra mensagens privadas e oculta destinatários de outras agendas', async () => {
       const adminId = 'admin-1';
       const req = {
         user: {
@@ -182,6 +182,10 @@ describe('BotWebhookController', () => {
         { id: 'msg-2', appointmentId: 'apt-2', message: 'Msg 2' },
       ];
       mockProvider.getDispatchedMessages.mockReturnValue(dispatched);
+      mockPrisma.appointment.findMany.mockResolvedValue([
+        { id: 'apt-1', isPrivate: true, calendar: { ownerId: 'other' } },
+        { id: 'apt-2', isPrivate: false, calendar: { ownerId: 'other' } },
+      ]);
 
       const result = await controller.getStatus(req);
 
@@ -189,7 +193,7 @@ describe('BotWebhookController', () => {
         include: {
           appointment: {
             include: {
-              calendar: { select: { id: true, name: true, type: true } },
+              calendar: { select: { id: true, name: true, type: true, ownerId: true } },
             },
           },
         },
@@ -197,11 +201,23 @@ describe('BotWebhookController', () => {
         take: 50,
       });
 
-      expect(mockPrisma.appointment.findMany).not.toHaveBeenCalled();
+      expect(mockPrisma.appointment.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: { id: { in: ['apt-1', 'apt-2'] } } }));
       expect(result.reminders).toEqual(mockReminders);
-      expect(result.dispatchedMessages).toEqual(dispatched);
-      expect(result.dispatchedMessages).toHaveLength(2);
+      expect(result.dispatchedMessages).toEqual([{ ...dispatched[1], recipient: 'oculto' }]);
     });
+
+    it.each([['USER', 'delegate'], ['ADMIN', 'admin'], ['USER', 'owner']])(
+      'protege lembretes e destinatários para %s %s', async (role, viewer) => {
+        const appointment = { id: 'a', title: 'Segredo', description: 'Detalhe', isPrivate: true, calendar: { ownerId: 'owner' } };
+        mockPrisma.reminder.findMany.mockResolvedValue([{ appointment }]);
+        mockProvider.getDispatchedMessages.mockReturnValue([{ appointmentId: 'a', recipient: '123' }]);
+        mockPrisma.appointment.findMany.mockResolvedValue([appointment]);
+        const result = await controller.getStatus({ user: { sub: viewer, role } });
+        expect(result.reminders[0].appointment.title).toBe(viewer === 'owner' ? 'Segredo' : 'Ocupado');
+        expect(result.reminders[0].appointment.description).toBe(viewer === 'owner' ? 'Detalhe' : null);
+        expect(result.dispatchedMessages).toEqual(viewer === 'owner' ? [{ appointmentId: 'a', recipient: '123' }] : []);
+      },
+    );
   });
 
   describe('POST /notificacoes/executar-worker & /notificacoes/simular-falha', () => {

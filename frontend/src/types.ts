@@ -95,7 +95,7 @@ export interface Appointment {
     id: string;
     name?: string;
     ownerId?: string;
-    owner?: { id: string; name: string; telegramChatId?: string | null };
+    owner?: { id: string; name: string; telegramLinked: boolean } | null;
   };
   reminders: Reminder[];
   googleEventId?: string | null;
