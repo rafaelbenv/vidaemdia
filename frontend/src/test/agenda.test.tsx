@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { installMockApi, calls } from './mockApi';
+import { installMockApi, calls, CALENDAR_DR_JOAO_PROF, USER_DR_JOAO } from './mockApi';
 import { renderApp } from './renderApp';
 
 describe('Agenda', () => {
@@ -12,6 +12,17 @@ describe('Agenda', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it.each([true, false])('usa telegramLinked do dono na agenda delegada: %s', async (linked) => {
+    installMockApi({ calendars: [{
+      ...CALENDAR_DR_JOAO_PROF,
+      owner: { ...USER_DR_JOAO, telegramLinked: linked },
+    }] });
+    renderApp({ path: '/agenda?dia=2026-11-10', token: 'token-user-maria' });
+    expect(await screen.findByText('Consulta inicial')).toBeInTheDocument();
+    const warnings = screen.queryAllByText('Sem lembrete — Telegram do dono não conectado');
+    expect(warnings.length > 0).toBe(!linked);
   });
 
   it('mostra os dois compromissos ativos e esconde o cancelado; "Mostrar 1 cancelado" revela', async () => {

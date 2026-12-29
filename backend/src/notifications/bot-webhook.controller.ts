@@ -7,6 +7,7 @@ import { NotificationProvider } from './notification.provider';
 import { PrismaService } from '../prisma/prisma.service';
 import { BotService } from './bot.service';
 import { JwtAuthGuard, RbacGuard, Roles } from '../auth/jwt-auth.guard';
+import { maskPrivateAppointment } from '../appointments/appointment-privacy.util';
 
 export class SimulateBotMessageDto {
   @ApiProperty({
@@ -75,7 +76,7 @@ export class BotWebhookController {
       include: {
         appointment: {
           include: {
-            calendar: { select: { id: true, name: true, type: true } },
+            calendar: { select: { id: true, name: true, type: true, ownerId: true } },
           },
         },
       },
@@ -83,43 +84,53 @@ export class BotWebhookController {
       take: 50,
     });
 
-    let dispatchedMessages = this.provider.getDispatchedMessages();
+    const messages = this.provider.getDispatchedMessages();
 
-    if (role !== 'ADMIN') {
-      const ids = Array.from(
-        new Set(
-          dispatchedMessages
-            .map((m) => m.appointmentId)
-            .filter((id): id is string => Boolean(id)),
-        ),
-      );
+    const ids = Array.from(
+      new Set(
+        messages
+          .map((m) => m.appointmentId)
+          .filter((id): id is string => Boolean(id)),
+      ),
+    );
 
-      const visibleAppointments = await this.prisma.appointment.findMany({
-        where: {
-          id: { in: ids },
-          calendar: calendarFilter,
-        },
-        select: {
-          id: true,
-          isPrivate: true,
-          calendar: { select: { ownerId: true } },
-        },
-      });
+    const visibleAppointments = await this.prisma.appointment.findMany({
+      where: {
+        id: { in: ids },
+        ...(role !== 'ADMIN' ? { calendar: calendarFilter } : {}),
+      },
+      select: {
+        id: true,
+        isPrivate: true,
+        calendar: { select: { ownerId: true } },
+      },
+    });
 
-      const visibleIds = new Set(
-        visibleAppointments
-          .filter((a: any) => !a.isPrivate || a.calendar?.ownerId === userId)
-          .map((a: any) => a.id),
-      );
-      dispatchedMessages = dispatchedMessages.filter((m) =>
-        visibleIds.has(m.appointmentId),
-      );
-    }
+    const visibleOwners = new Map<string, string | undefined>(
+      visibleAppointments
+        .filter((a: any) => !a.isPrivate || a.calendar?.ownerId === userId)
+        .map((a: any) => [a.id, a.calendar?.ownerId]),
+    );
 
     return {
       worker: this.worker.getWorkerStatus(),
-      reminders,
-      dispatchedMessages,
+      reminders: reminders.map((reminder) =>
+        reminder.appointment
+          ? {
+              ...reminder,
+              appointment: maskPrivateAppointment(
+                reminder.appointment,
+                userId,
+                reminder.appointment.calendar?.ownerId,
+              ),
+            }
+          : reminder,
+      ),
+      dispatchedMessages: messages
+        .filter((m) => visibleOwners.has(m.appointmentId))
+        .map((m) =>
+          visibleOwners.get(m.appointmentId) === userId ? m : { ...m, recipient: 'oculto' },
+        ),
     };
   }
 

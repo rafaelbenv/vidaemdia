@@ -8,6 +8,7 @@ import { CreateAppointmentDto, UpdateAppointmentDto } from './dto/appointment.dt
 import { GoogleSyncQueueService } from '../google/google-sync-queue.service';
 import { ConflictService } from './conflict.service';
 import { addDays, allDayRemindAt, normalizeAllDayRange } from './all-day.util';
+import { maskPrivateAppointment } from './appointment-privacy.util';
 
 @Injectable()
 export class AppointmentsService {
@@ -37,15 +38,15 @@ export class AppointmentsService {
     });
 
     return appointments.map((appt) => {
-      const ownerId = appt.calendar?.owner?.id || (appt as any).calendar?.ownerId;
-      if (appt.isPrivate && userId !== ownerId) {
-        return {
-          ...appt,
-          title: 'Ocupado',
-          description: null,
-        };
-      }
-      return appt;
+      const owner = appt.calendar?.owner;
+      const ownerId = owner?.id || appt.calendar?.ownerId;
+      return maskPrivateAppointment({
+        ...appt,
+        calendar: appt.calendar ? {
+          ...appt.calendar,
+          owner: owner ? { id: owner.id, name: owner.name, telegramLinked: Boolean(owner.telegramChatId) } : null,
+        } : appt.calendar,
+      }, userId, ownerId);
     });
   }
 
@@ -120,7 +121,9 @@ export class AppointmentsService {
 
       if (conflict) {
         throw new BadRequestException(
-          `Conflito de horário: Já existe o compromisso "${conflict.title}" agendado neste período na agenda profissional.`,
+          conflict.isPrivate && userId !== calendar.ownerId
+            ? 'Conflito de horário: Já existe um compromisso agendado neste período na agenda profissional.'
+            : `Conflito de horário: Já existe o compromisso "${conflict.title}" agendado neste período na agenda profissional.`,
         );
       }
     }
@@ -244,7 +247,10 @@ export class AppointmentsService {
     let startTime: Date;
     let endTime: Date;
 
-    if (allDay) {
+    if (operation === 'CANCEL') {
+      startTime = existing.startTime;
+      endTime = existing.endTime;
+    } else if (allDay) {
       const startInput = dto.startTime ? new Date(dto.startTime) : existing.startTime;
       const endInput = dto.endTime
         ? new Date(dto.endTime)
@@ -291,7 +297,9 @@ export class AppointmentsService {
 
       if (conflict) {
         throw new BadRequestException(
-          `Conflito de horário: Já existe o compromisso "${conflict.title}" agendado neste período na agenda profissional.`,
+          conflict.isPrivate && userId !== calendar.ownerId
+            ? 'Conflito de horário: Já existe um compromisso agendado neste período na agenda profissional.'
+            : `Conflito de horário: Já existe o compromisso "${conflict.title}" agendado neste período na agenda profissional.`,
         );
       }
     }
@@ -306,7 +314,7 @@ export class AppointmentsService {
 
     await this.prisma.appointment.update({
       where: { id: appointmentId },
-      data: {
+      data: operation === 'CANCEL' ? { status: AppointmentStatus.CANCELLED } : {
         title: targetTitle,
         description: targetDescription,
         startTime,
@@ -438,7 +446,7 @@ export class AppointmentsService {
       await this.googleSyncQueue.enqueue(updated.id, syncOp);
     }
 
-    return updated;
+    return updated ? maskPrivateAppointment(updated, userId, calendar.ownerId) : updated;
   }
 
   async cancel(userId: string, userRole: string, appointmentId: string, ipAddress?: string) {

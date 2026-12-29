@@ -110,7 +110,7 @@ function createInitialAppointments(): Appointment[] {
         owner: {
           id: USER_DR_JOAO.id,
           name: USER_DR_JOAO.name,
-          telegramChatId: USER_DR_JOAO.telegramChatId,
+          telegramLinked: Boolean(USER_DR_JOAO.telegramLinked),
         },
       },
       reminders: [
@@ -143,7 +143,7 @@ function createInitialAppointments(): Appointment[] {
         owner: {
           id: USER_DR_JOAO.id,
           name: USER_DR_JOAO.name,
-          telegramChatId: USER_DR_JOAO.telegramChatId,
+          telegramLinked: Boolean(USER_DR_JOAO.telegramLinked),
         },
       },
       reminders: [
@@ -176,7 +176,7 @@ function createInitialAppointments(): Appointment[] {
         owner: {
           id: USER_DR_JOAO.id,
           name: USER_DR_JOAO.name,
-          telegramChatId: USER_DR_JOAO.telegramChatId,
+          telegramLinked: Boolean(USER_DR_JOAO.telegramLinked),
         },
       },
       reminders: [],
@@ -529,7 +529,16 @@ export function installMockApi(seed?: MockApiSeed) {
       const list = calId
         ? currentAppointments.filter((a) => a.calendarId === calId)
         : currentAppointments;
-      return jsonResponse(list);
+      return jsonResponse(list.map((appointment) => {
+        const calendar = currentCalendars.find((item) => item.id === appointment.calendarId);
+        return appointment.calendar && calendar?.owner ? {
+          ...appointment,
+          calendar: {
+            ...appointment.calendar,
+            owner: { id: calendar.owner.id, name: calendar.owner.name, telegramLinked: Boolean(calendar.owner.telegramLinked) },
+          },
+        } : appointment;
+      }));
     }
 
     // POST /compromissos
@@ -578,7 +587,7 @@ export function installMockApi(seed?: MockApiSeed) {
                 ? {
                     id: cal.owner.id,
                     name: cal.owner.name,
-                    telegramChatId: cal.owner.telegramChatId,
+                    telegramLinked: Boolean(cal.owner.telegramLinked),
                   }
                 : undefined,
             }
