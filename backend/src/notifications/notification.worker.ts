@@ -48,6 +48,8 @@ export class NotificationWorker {
     }
 
     this.isRunning = true;
+    this.metricsService.startNotificationCycle();
+    let cycleSucceeded = false;
     this.lastRunAt = new Date().toISOString();
     this.totalCycles++;
     const maxRetries = Number(process.env.MAX_REMINDER_RETRIES || 3);
@@ -97,6 +99,7 @@ export class NotificationWorker {
       });
 
       if (pendingReminders.length === 0) {
+        cycleSucceeded = true;
         return {
           cycle: this.totalCycles,
           processed: 0,
@@ -227,6 +230,7 @@ export class NotificationWorker {
       }
       message += '.';
 
+      cycleSucceeded = true;
       return {
         cycle: this.totalCycles,
         processed: pendingReminders.length,
@@ -237,6 +241,7 @@ export class NotificationWorker {
         message,
       };
     } finally {
+      this.metricsService.finishNotificationCycle(cycleSucceeded);
       this.isRunning = false;
     }
   }

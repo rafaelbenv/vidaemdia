@@ -21,6 +21,7 @@ describe('MonitoringController', () => {
     };
 
     mockMetricsService = {
+      getNotificationWorkerStatus: jest.fn().mockReturnValue('STARTING'),
       getSummary: jest.fn().mockReturnValue({
         appointmentsCreatedTotal: 20,
         rbacAccessDenied: 1,
@@ -35,6 +36,13 @@ describe('MonitoringController', () => {
   });
 
   describe('healthCheck', () => {
+    it.each(['STARTING', 'UP', 'DOWN'])('reflete o estado %s nos dois endpoints', async (state) => {
+      mockMetricsService.getNotificationWorkerStatus.mockReturnValue(state);
+      for (const result of [await controller.healthCheck(), await controller.getHealthDetails()]) {
+        expect(result.services.notificationWorker).toBe(state);
+        expect(result.status).toBe(state === 'DOWN' ? 'DEGRADED' : 'OK');
+      }
+    });
     it('GET /health devolve apenas status, timestamp e services, sem databaseStats e sem metrics', async () => {
       const result = await controller.healthCheck();
 
@@ -43,7 +51,7 @@ describe('MonitoringController', () => {
       expect(result).toHaveProperty('services', {
         backend: 'UP',
         postgresql: 'UP',
-        notificationWorker: 'UP',
+        notificationWorker: 'STARTING',
       });
       expect(result).not.toHaveProperty('databaseStats');
       expect(result).not.toHaveProperty('metrics');
@@ -71,7 +79,7 @@ describe('MonitoringController', () => {
       expect(result).toHaveProperty('services', {
         backend: 'UP',
         postgresql: 'UP',
-        notificationWorker: 'UP',
+        notificationWorker: 'STARTING',
       });
       expect(result).toHaveProperty('databaseStats', {
         usersCount: 10,

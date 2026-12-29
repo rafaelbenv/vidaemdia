@@ -2,7 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 import { AppointmentStatus } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { TelegramService, escapeHtml } from '../telegram/telegram.service';
+import { TelegramService, escapeHtml, isTelegramEnabled } from '../telegram/telegram.service';
 import { MetricsService } from '../monitoring/metrics.service';
 import {
   toSaoPauloDateString,
@@ -92,7 +92,7 @@ export class DailySummaryWorker {
 
   @Cron(process.env.DAILY_SUMMARY_CRON_EXPRESSION || '*/5 * * * *')
   async run(now = new Date()) {
-    if (this.isRunning) {
+    if (!isTelegramEnabled() || this.isRunning) {
       return {
         today: toSaoPauloDateString(now),
         hour: saoPauloHour(now),

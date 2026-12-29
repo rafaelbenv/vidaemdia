@@ -3,6 +3,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
 import { CalendarAccessService } from './calendar-access.service';
 import { CreateCalendarDto, GrantPermissionDto } from './dto/calendar.dto';
+import { publicCalendarSelect } from './public-calendar.select';
 
 @Injectable()
 export class CalendarsService {
@@ -15,7 +16,10 @@ export class CalendarsService {
   async findAllAccessible(userId: string) {
     const owned = await this.prisma.calendar.findMany({
       where: { ownerId: userId },
-      include: {
+      select: {
+        ...publicCalendarSelect,
+        googleCalendarId: true, googleCalendarName: true, googleLinkedAt: true,
+        googleLastSyncAt: true, googleSyncError: true,
         owner: { select: { id: true, name: true, email: true, role: true } },
         permissions: {
           include: {
@@ -31,7 +35,8 @@ export class CalendarsService {
       where: { granteeUserId: userId, canView: true },
       include: {
         calendar: {
-          include: {
+          select: {
+            ...publicCalendarSelect,
             owner: { select: { id: true, name: true, email: true, role: true } },
             _count: { select: { appointments: true } },
           },

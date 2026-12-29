@@ -195,7 +195,7 @@ export function CalendarMenu({
                 <History className="w-4 h-4 text-stone-500 shrink-0" />
                 <span>Histórico desta agenda</span>
               </button>
-              {googleConfigured && (
+              {googleConfigured && !isDelegated && (
                 <button
                   type="button"
                   role="menuitem"

@@ -7,6 +7,21 @@ describe('MetricsService', () => {
     service = new MetricsService();
   });
 
+  it('acompanha início, sucesso, erro e ciclo travado', () => {
+    jest.useFakeTimers();
+    try {
+      expect(service.getNotificationWorkerStatus()).toBe('STARTING');
+      service.startNotificationCycle();
+      service.finishNotificationCycle(true);
+      expect(service.getNotificationWorkerStatus()).toBe('UP');
+      service.startNotificationCycle();
+      jest.advanceTimersByTime(600001);
+      expect(service.getNotificationWorkerStatus()).toBe('DOWN');
+      service.finishNotificationCycle(false);
+      expect(service.getNotificationWorkerStatus()).toBe('DOWN');
+    } finally { jest.useRealTimers(); }
+  });
+
   it('após incrementGoogleSync("envio","ok") duas vezes e ("recebimento","erro") uma vez, o texto tem {direction="envio",result="ok"} 2 e {direction="recebimento",result="erro"} 1', () => {
     service.incrementGoogleSync('envio', 'ok');
     service.incrementGoogleSync('envio', 'ok');

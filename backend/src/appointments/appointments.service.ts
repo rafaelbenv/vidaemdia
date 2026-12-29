@@ -8,7 +8,7 @@ import { CreateAppointmentDto, UpdateAppointmentDto } from './dto/appointment.dt
 import { GoogleSyncQueueService } from '../google/google-sync-queue.service';
 import { ConflictService } from './conflict.service';
 import { addDays, allDayRemindAt, normalizeAllDayRange } from './all-day.util';
-import { maskPrivateAppointment } from './appointment-privacy.util';
+import { maskPrivateAppointment, publicAppointment } from './appointment-privacy.util';
 
 @Injectable()
 export class AppointmentsService {
@@ -31,7 +31,7 @@ export class AppointmentsService {
         createdBy: { select: { id: true, name: true, email: true, role: true } },
         reminders: { orderBy: { createdAt: 'desc' } },
         calendar: {
-          include: { owner: { select: { id: true, name: true, telegramChatId: true } } },
+          select: { id: true, name: true, ownerId: true, owner: { select: { id: true, name: true, telegramChatId: true } } },
         },
       },
       orderBy: { startTime: 'asc' },
@@ -40,13 +40,13 @@ export class AppointmentsService {
     return appointments.map((appt) => {
       const owner = appt.calendar?.owner;
       const ownerId = owner?.id || appt.calendar?.ownerId;
-      return maskPrivateAppointment({
+      return publicAppointment(maskPrivateAppointment({
         ...appt,
         calendar: appt.calendar ? {
           ...appt.calendar,
           owner: owner ? { id: owner.id, name: owner.name, telegramLinked: Boolean(owner.telegramChatId) } : null,
         } : appt.calendar,
-      }, userId, ownerId);
+      }, userId, ownerId));
     });
   }
 
@@ -164,7 +164,7 @@ export class AppointmentsService {
         createdBy: { select: { id: true, name: true, email: true, role: true } },
         reminders: true,
         calendar: {
-          include: { owner: { select: { id: true, name: true, email: true } } },
+          select: { id: true, name: true, ownerId: true },
         },
       },
     });
@@ -215,7 +215,7 @@ export class AppointmentsService {
       await this.googleSyncQueue.enqueue(appointment.id, syncOp);
     }
 
-    return appointment;
+    return publicAppointment(appointment);
   }
 
   async update(
@@ -446,7 +446,7 @@ export class AppointmentsService {
       await this.googleSyncQueue.enqueue(updated.id, syncOp);
     }
 
-    return updated ? maskPrivateAppointment(updated, userId, calendar.ownerId) : updated;
+    return updated ? publicAppointment(maskPrivateAppointment(updated, userId, calendar.ownerId)) : updated;
   }
 
   async cancel(userId: string, userRole: string, appointmentId: string, ipAddress?: string) {

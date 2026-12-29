@@ -45,6 +45,22 @@ describe('DailySummaryWorker', () => {
     jest.clearAllMocks();
   });
 
+  it('não consulta nem envia resumos quando o Telegram está desativado', async () => {
+    const previous = process.env.TELEGRAM_ENABLED;
+    process.env.TELEGRAM_ENABLED = 'false';
+    try {
+      const result = await worker.run(new Date('2026-11-16T10:00:00Z'));
+      expect(result).toEqual({ today: '2026-11-16', hour: 7, candidates: 0, sent: 0, failed: 0, skipped: 0 });
+      expect(mockPrisma.user.findMany).not.toHaveBeenCalled();
+      expect(mockPrisma.user.updateMany).not.toHaveBeenCalled();
+      expect(mockTelegramService.sendMessage).not.toHaveBeenCalled();
+      expect(mockMetricsService.incrementDailySummaryFailed).not.toHaveBeenCalled();
+    } finally {
+      if (previous === undefined) delete process.env.TELEGRAM_ENABLED;
+      else process.env.TELEGRAM_ENABLED = previous;
+    }
+  });
+
   describe('saoPauloHour', () => {
     it('deve converter 2026-11-16T10:00:00Z para a hora 7 de São Paulo', () => {
       expect(saoPauloHour(new Date('2026-11-16T10:00:00Z'))).toBe(7);

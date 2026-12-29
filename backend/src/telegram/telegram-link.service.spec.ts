@@ -161,6 +161,16 @@ describe('TelegramLinkService', () => {
   describe('createLink', () => {
     const originalEnv = process.env;
 
+    it('recusa vínculo com bot desligado mesmo com nome configurado', async () => {
+      process.env.TELEGRAM_ENABLED = 'false';
+      process.env.TELEGRAM_BOT_USERNAME = 'MeuBot';
+      try {
+        await expect(service.createLink('user-1')).rejects.toThrow(ServiceUnavailableException);
+        await expect(service.createLink('user-1')).rejects.toThrow('Vínculo com o Telegram indisponível: integração desativada.');
+        expect(mockPrisma.telegramLinkToken.create).not.toHaveBeenCalled();
+      } finally { delete process.env.TELEGRAM_ENABLED; }
+    });
+
     beforeEach(() => {
       process.env = { ...originalEnv };
     });

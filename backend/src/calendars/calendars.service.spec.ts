@@ -51,6 +51,18 @@ describe('CalendarsService', () => {
     );
   });
 
+  it('seleciona dados Google apenas para agendas do dono e nunca seleciona token', async () => {
+    mockPrisma.calendar.findMany.mockResolvedValue([]);
+    mockPrisma.calendarPermission.findMany.mockResolvedValue([]);
+    await service.findAllAccessible('owner-1');
+    const owned = mockPrisma.calendar.findMany.mock.calls[0][0].select;
+    const delegated = mockPrisma.calendarPermission.findMany.mock.calls[0][0].include.calendar.select;
+    expect(owned.googleCalendarId).toBe(true);
+    expect(owned.googleCalendarName).toBe(true);
+    expect(owned.googleSyncToken).toBeUndefined();
+    expect(Object.keys(delegated).filter((key) => key.startsWith('google'))).toEqual([]);
+  });
+
   describe('grantPermission', () => {
     const dto: GrantPermissionDto = {
       secretaryEmail: 'maria@clinica.com',
